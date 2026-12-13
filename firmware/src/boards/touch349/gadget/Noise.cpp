@@ -477,6 +477,14 @@ void Noise_Hold(int, int)
   state.dirty = true;
 }
 
+const char *Noise_PresetName()
+{
+  static const char *const KEYS[] = { "white", "pink", "brown", "custom" };
+  return KEYS[presetIndex()];
+}
+
+int Noise_SleepMin() { return sleep_min; }
+
 String Noise_Command(const String &arg)
 {
   if (arg == "on") Noise_Start();

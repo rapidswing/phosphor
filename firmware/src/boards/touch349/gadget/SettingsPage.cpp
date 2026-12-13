@@ -113,6 +113,20 @@ button.warn:hover { border-color: var(--hot); color: var(--hot); }
   </section>
 
   <section>
+    <h2 id="t-ha">Home Assistant (MQTT)</h2>
+    <p class="hint" id="t-ha-hint" style="margin:0 0 12px">The broker Home Assistant uses (for example the Mosquitto add-on). The device then shows up in Home Assistant by itself. Leave the address empty to turn MQTT off.</p>
+    <div class="row" style="margin-bottom:10px">
+      <div><label id="t-mq-host">Broker address</label><input id="mq-host" type="text" placeholder="192.168.1.10 or homeassistant.local" autocomplete="off"></div>
+      <div class="shrink" style="width:96px"><label id="t-mq-port">Port</label><input id="mq-port" type="number" min="1" max="65535"></div>
+    </div>
+    <div class="row">
+      <div><label id="t-mq-user">User</label><input id="mq-user" type="text" autocomplete="off"></div>
+      <div><label id="t-mq-pass">Password</label><input id="mq-pass" type="password" autocomplete="new-password"></div>
+    </div>
+    <p class="hint" id="mq-state"></p>
+  </section>
+
+  <section>
     <h2 id="t-radio">Radio</h2>
     <p class="hint" id="t-radio-hint" style="margin:0 0 14px">Each group is one button on the radio screen (up to 7). Tapping a button again steps to the next station in it.</p>
     <div id="groups"></div>
@@ -149,13 +163,15 @@ button.warn:hover { border-color: var(--hot); color: var(--hot); }
 
 <script>
 const $ = s => document.querySelector(s);
-let S = { city: '', lat: 0, lon: 0, lang: 'en', h24: '1', unit: 'c', night: '0', hide: '', focus: 25, short: 5, long: 15, groups: [], stations: [] };
+let S = { mqtt_host: '', mqtt_port: 1883, mqtt_user: '', mqtt_pass: '', city: '', lat: 0, lon: 0, lang: 'en', h24: '1', unit: 'c', night: '0', hide: '', focus: 25, short: 5, long: 15, groups: [], stations: [] };
 
 const TR = {
   't-title': 'Ayarlar', 't-sub': 'Kaydet’e basınca cihazda hemen geçerli olur.', 't-loc': 'Konum', 't-now': 'Hava ve saat:',
   't-disp': 'Ekran', 't-lang': 'Dil', 't-clock': 'Saat', 't-unit': 'Sıcaklık', 't-night': 'Gece kısma (ekran %15)', 't-pages': 'Sayfalar', 't-pages-hint': 'Cihazda kaydırarak gezdiğin sayfalar. İstemediklerinin işaretini kaldır; saat ve bu ayar sayfası hep kalır.', 't-pomo': 'Odak sayacı (dakika)', 't-focus': 'Odak',
   't-short': 'Kısa mola', 't-long': 'Uzun mola', 't-radio': 'Radyo',
   't-radio-hint': 'Her grup radyo ekranında bir buton (en çok 7). Aynı butona tekrar dokununca gruptaki sonraki istasyona geçer.',
+  't-ha-hint': 'Home Assistant’ın kullandığı aracı (örneğin Mosquitto eklentisi). Cihaz sonra Home Assistant’ta kendiliğinden görünür. MQTT’yi kapatmak için adresi boş bırak.',
+  't-mq-host': 'Aracı adresi', 't-mq-user': 'Kullanıcı', 't-mq-pass': 'Parola',
   't-st-name': 'Ad (16 harf)', 't-into': 'Eklenecek grup', 't-codec': 'Cihaz sadece MP3 ve AAC yayınları çalar. ? işaretli istasyonlar biçimini bildirmiyor: önce deneyin.'
 };
 const EN = {};
@@ -185,6 +201,7 @@ function serialize() {
   let t = `city=${S.city}\nlat=${S.lat}\nlon=${S.lon}\nlang=${S.lang}\nh24=${S.h24}\nunit=${S.unit}\nnight=${S.night || 0}\nhide=${S.hide || ''}\nfocus=${$('#focus').value}\nshort=${$('#short').value}\nlong=${$('#long').value}\n`;
   S.groups.forEach(g => t += `group=${g.key}|${g.name}\n`);
   S.stations.forEach(s => t += `station=${s.g}|${s.name}|${s.url}\n`);
+  t += `mqtt_host=${$('#mq-host').value.trim()}\nmqtt_port=${$('#mq-port').value || 1883}\nmqtt_user=${$('#mq-user').value.trim()}\nmqtt_pass=${$('#mq-pass').value}\n`;
   return t;
 }
 function status(msg, cls) { const e = $('#status'); e.textContent = msg; e.className = cls || ''; }
@@ -243,7 +260,7 @@ function render() {
   $('#add-group').disabled = S.groups.length >= 7;
   fillGroupSelect();
 }
-const PAGES = [['clock', 'Clock', 'Saat', 1], ['radio', 'Radio', 'Radyo'], ['weather', 'Weather', 'Hava durumu'], ['timer', 'Timer', 'Sayaç'],
+const PAGES = [['clock', 'Clock', 'Saat', 1], ['radio', 'Radio', 'Radyo'], ['noise', 'Noise', 'Gürültü'], ['weather', 'Weather', 'Hava durumu'], ['timer', 'Timer', 'Sayaç'],
   ['study', 'Focus', 'Odak'], ['hourglass', 'Hourglass', 'Kum saati'], ['aquarium', 'Fish tank', 'Akvaryum'], ['snow', 'Snow', 'Kar'],
   ['fire', 'Fireplace', 'Şömine'], ['sea', 'Lighthouse', 'Fener'], ['wave', 'Ship', 'Gemi'], ['lava', 'Lava lamp', 'Lav lambası'],
   ['tools', 'Tools', 'Araçlar'], ['play', 'Play', 'Oyun'], ['settings', 'Settings', 'Ayarlar', 1]];
@@ -348,7 +365,7 @@ $('#st-add').onclick = () => {
   addStation($('#st-name').value, u); $('#st-url').value = ''; $('#st-name').value = '';
 };
 $('#add-group').onclick = () => { if (S.groups.length < 7) { S.groups.push({ key: 'NEW', name: 'New' }); render(); dirty(); } };
-['focus', 'short', 'long'].forEach(id => $('#' + id).oninput = dirty);
+['focus', 'short', 'long', 'mq-host', 'mq-port', 'mq-user', 'mq-pass'].forEach(id => $('#' + id).oninput = dirty);
 
 $('#export').onclick = () => {
   const a = document.createElement('a');
@@ -370,10 +387,15 @@ $('#save').onclick = async () => {
   } catch (e) { status(e.message, 'err'); }
 };
 
+fetch('/status').then(r => r.json()).then(j => {
+  if (j.mqtt) $('#mq-state').textContent = 'MQTT: ' + j.mqtt;
+}).catch(() => {});
 fetch('/api/settings').then(r => r.text()).then(t => {
   const s = parse(t);
   Object.assign(S, s);
   $('#focus').value = S.focus; $('#short').value = S.short; $('#long').value = S.long;
+  $('#mq-host').value = S.mqtt_host || ''; $('#mq-port').value = S.mqtt_port || 1883;
+  $('#mq-user').value = S.mqtt_user || ''; $('#mq-pass').value = S.mqtt_pass || '';
   render(); status('');
 });
 </script>

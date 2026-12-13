@@ -31,3 +31,5 @@ bool Noise_On();
 
 // HTTP /cmd name=noise: on | off | toggle | white | pink | brown | sleep=<minutes>. Answers with the state as JSON.
 String Noise_Command(const String &arg);
+const char *Noise_PresetName();  // "white" | "pink" | "brown" | "custom" (a drawn curve)
+int Noise_SleepMin();            // 0 = no sleep timer

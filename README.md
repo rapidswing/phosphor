@@ -197,10 +197,29 @@ The main endpoints, plain HTTP on your local network (`GET /status` also tells y
 | `POST /page` `name=clock\|radio\|weather\|timer\|study\|hourglass\|aquarium\|snow\|fire\|sea\|wave\|lava\|tools\|play\|settings` | show a page |
 | `POST /cmd` `name=radio arg=next\|stop\|toggle\|<index>` | radio control (also `vol`, `alarm`, `timer`) |
 | `POST /cmd` `name=theme arg=vfd\|c64\|amiga\|atari` | change the look |
+| `POST /cmd` `name=noise arg=on\|off\|toggle\|white\|pink\|brown\|sleep=<min>` | noise page |
+| `POST /cmd` `name=page arg=<page key>`, `name=bright arg=5..100`, `name=display arg=on\|off` | page on screen, backlight, screen on/off |
 | `POST /cmd` `name=app arg=fener\|blackjack\|runner\|level\|coin\|breathe\|score\|lamp\|close` | open an app or game, or close it |
 | `POST /text` `text=... title=... ttl=60` | show a message |
 | `GET/POST /api/settings` | the settings as `key=value` lines (POST needs the header `X-Phosphor: 1`) |
 | `POST /update` | firmware update, needs the `X-Token` header (see above) |
+
+## Home Assistant
+
+Phosphor speaks MQTT with Home Assistant's MQTT discovery. In the settings page (`http://<name>.local/settings`), fill in
+**Home Assistant (MQTT)** with the broker Home Assistant uses (for example the Mosquitto broker add-on, port 1883, and a
+Home Assistant user for it) and press Save. The board then shows up under Settings > Devices & services > MQTT as a
+device named after the board (`phosphor-1a2b`), with:
+
+- **Noise** (switch), **Noise color** (white / pink / brown), **Noise sleep timer** (minutes)
+- **Radio** (switch), **Station** (your station list), **Next station**, **Now playing**, **Volume**
+- **Page** (the page on screen), **Display** (a light: screen on/off and backlight brightness), **Theme**
+- **Alarm** (switch), **Alarm time** (HH:MM), **Alarm ringing**, **Stop alarm**
+- **Battery**, **Charging**, **Wi-Fi signal**
+
+Topics live under `phosphor/<name>/` (`<entity>/state`, `<entity>/set`, and `status` = online/offline). Commands from
+Home Assistant go through the same code as `POST /cmd`. Plain MQTT only (no TLS); leave the broker address empty to
+turn it off. `GET /status` reports the connection under `mqtt`.
 
 ## Security notes
 

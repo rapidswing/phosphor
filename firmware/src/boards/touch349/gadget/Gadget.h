@@ -36,4 +36,9 @@ bool Gadget_ButtonPressed();
 // HTTP /cmd: radio (station index | next | stop | toggle), vol (0..100), alarm (HH:MM | on | off), timer (start |
 // reset | +N / -N minutes | seconds), sky (preview a Sky index, "n" suffix = night, -1 = the real one). Answers with
 // the gadget state as JSON; empty for an unknown command.
+// Also: page (a ring page key, e.g. clock | radio | noise), bright (5..100, backlight percent), display (on | off).
 String Gadget_Command(const String &name, const String &arg);
+// For Home Assistant (HomeAssistant.cpp): the alarm, and the ring page on screen ("" for an app, a message or an image).
+void Gadget_Alarm(int &h, int &m, bool &on, bool &ringing);
+const char *Gadget_PageKey();
+const char *Gadget_RingKey(int i);  // i-th listed page's key (see Gadget_PageCount), "" past the end

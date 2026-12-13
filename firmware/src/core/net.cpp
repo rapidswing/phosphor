@@ -34,6 +34,7 @@
 #include "UpdateCheck.h"
 #ifdef BOARD_TOUCH349
 #include "../boards/touch349/gadget/Motion.h"
+#include "../boards/touch349/gadget/HomeAssistant.h"
 #endif
 #if __has_include("../../secrets.h")
 #include "../../secrets.h"
@@ -140,15 +141,16 @@ $('info').textContent=`${s.ip} · ${s.temp_c.toFixed(1)}° · ${Math.round(s.hum
 
 static void sendStatus()
 {
-  char json[960];
+  char json[1024];
   static const char *MODE_NAMES[] = { "clock", "info", "message", "image", "aquarium", "aquarium-night", "radio", "weather", "timer", "snow", "fire", "sea", "study", "wave", "lava", "hourglass", "settings", "tools", "play", "app", "noise" };
   const char *mode = MODE_NAMES[(int)state.mode];
   uint32_t uh0, uh1;
   UpdateCheck_Heap(uh0, uh1);
-  char knock[64] = "";
+  char knock[128] = "";
 #ifdef BOARD_TOUCH349
   // knock diagnostics: knocks since boot, and the biggest jump off the baseline (g) in the last ~4 s
-  snprintf(knock, sizeof(knock), ",\"knock_n\":%lu,\"knock_peak\":%.3f", (unsigned long)Motion_KnockCount(), Motion_KnockPeak());
+  snprintf(knock, sizeof(knock), ",\"knock_n\":%lu,\"knock_peak\":%.3f,\"mqtt\":\"%s\"", (unsigned long)Motion_KnockCount(), Motion_KnockPeak(),
+           HomeAssistant_Status());
 #endif
   snprintf(json, sizeof(json),
            "{\"name\":\"%s\",\"fw\":\"%s\",\"ip\":\"%s\",\"rssi\":%d,\"mode\":\"%s\","

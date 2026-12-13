@@ -13,6 +13,7 @@
 #include "Fireplace.h"
 #include "Fishtank.h"
 #include "Forecast.h"
+#include "HomeAssistant.h"
 #include "Hourglass.h"
 #include "Lava.h"
 #include "Motion.h"
@@ -1106,6 +1107,7 @@ void Gadget_Tick(const DateTime &now)
   Apps_Tick();
   Study_Tick();
   Motion_Update();
+  HomeAssistant_Tick();
 }
 
 bool Gadget_Draws(Mode m)
@@ -1487,6 +1489,22 @@ String Gadget_Command(const String &name, const String &arg)
     // radio page looks: "eq" | "comp" = next equalizer / companion, "eq<n>" | "comp<n>" = that one
     RadioFace_Command(arg);
     state.mode = Mode::Radio;
+  } else if (name == "page") {  // a ring page by key; one the settings hide stays off screen
+    for (int i = 0; i < PAGE_COUNT; i++) {
+      if (arg == PAGES[i].key && pageInRing(i)) {
+        if (state.mode == Mode::App) Apps_Close();
+        state.mode = PAGES[i].mode;
+        state.mode_until_ms = 0;
+        board().setDisplayOn(true);
+      }
+    }
+  } else if (name == "bright") {  // backlight percent; lights a dark screen
+    if (arg.length()) {
+      board().setDisplayOn(true);
+      board().setBrightness(arg.toInt(), false);
+    }
+  } else if (name == "display") {  // on | off: the screen goes dark, everything else keeps running
+    if (arg == "on" || arg == "off") board().setDisplayOn(arg == "on");
   } else if (name == "sky") {
     // preview: Sky index (1 clear .. 9 storm), "n" after it for night; empty or -1 = the real sky
     sky_force = arg.length() ? constrain(arg.toInt(), -1, 9) : -1;
@@ -1559,6 +1577,29 @@ void Gadget_PageSetShown(int i, bool shown)
   String err;
   if (!settings::apply("hide=" + list + "\n", err)) Serial.printf("settings: %s\n", err.c_str());
   state.dirty = true;
+}
+
+void Gadget_Alarm(int &h, int &m, bool &on, bool &ring)
+{
+  h = alarm_h;
+  m = alarm_m;
+  on = alarm_on;
+  ring = ringing;
+}
+
+const char *Gadget_PageKey()
+{
+  Mode m = state.mode == Mode::AquariumNight ? Mode::Aquarium : state.mode;
+  for (int i = 0; i < PAGE_COUNT; i++) {
+    if (PAGES[i].mode == m) return PAGES[i].key;
+  }
+  return "";
+}
+
+const char *Gadget_RingKey(int i)
+{
+  int k = listedPage(i);
+  return k < 0 ? "" : PAGES[k].key;
 }
 
 bool Gadget_ButtonPressed()
