@@ -85,6 +85,7 @@ The other pages, shown here in the VFD look:
 | ![Weather](media/weather.gif) | **Weather.** Now and the next three days for your city ([Open-Meteo](https://open-meteo.com), no key). Tap for the days after. |
 | ![Timer](media/timer.gif) | **Timer.** Add or remove 1, 5 or 10 minutes by touch, up to 99; it rings at the end. |
 | ![Study](media/study.gif) | **Focus timer.** Pomodoro rounds in a little study room. |
+| | **Noise.** A white noise generator in the spirit of ChromaDoze: draw the sound as 32 bands from 30 Hz to 16 kHz (hold the page, paint with a finger), or pick white, pink or brown. Tap to play or stop; tap SLEEP for a 15 to 90 minute timer that fades it out. Made on the board (inverse FFT of random-phase spectra, overlapped), so it never loops. |
 
 Pixel scenes, to leave running:
 

@@ -50,3 +50,10 @@ void Radio_Trace(int8_t out[RADIO_TRACE]);
 
 // count beeps of hz for ms each, gap_ms apart; mixed into the radio, or played alone.
 void Radio_Beep(int hz, int ms, int count = 1, int gap_ms = 120);
+
+// A sound made on the board (the noise generator): while no stream plays, the radio task asks it for 48 kHz stereo
+// frames and plays them, beeps mixed in. It returns false when it is done (then it is dropped). Runs in the radio task
+// on core 0. Starting a stream (Radio_Play, Radio_PlayUrl) drops the source; null = none.
+typedef bool (*RadioSource)(int16_t *stereo, int frames);
+void Radio_SetSource(RadioSource src);
+RadioSource Radio_Source();

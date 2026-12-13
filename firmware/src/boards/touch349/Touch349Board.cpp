@@ -615,6 +615,7 @@ void Touch349Board::trackGesture(bool down, int x, int y, uint32_t now_ms)
   } else if (down) {
     touch_x_ = x;
     touch_y_ = y;
+    if (down_used_) Gadget_TouchMove(x, y);
     int moved = abs(x - touch_x0_) + abs(y - touch_y0_);
     if (!long_sent_ && moved < 20 && now_ms - touch_down_ms_ >= LONG_PRESS_MS) {
       long_sent_ = true;
