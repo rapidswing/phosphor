@@ -47,6 +47,10 @@ static void setPreset(uint8_t p)
   curve_gen = curve_gen + 1;
 }
 
+// The preset's index into the name tables. Not min<int>(preset, CUSTOM): that binds a reference to converted
+// temporaries, and GCC read a wrong index from it (the title showed WHITE whatever the preset).
+static int presetIndex() { return preset < CUSTOM ? preset : CUSTOM; }
+
 static void save()
 {
   prefs.putBytes("curve", curve, sizeof(curve));
@@ -347,7 +351,7 @@ void Noise_Draw()
   bool on = Noise_On();
   bool tr = settings::tr();
 
-  String title = String(L("NOISE: ", "GÜRÜLTÜ: ")) + (tr ? PRESET_TR : PRESET_EN)[min<int>(preset, CUSTOM)];
+  String title = String(L("NOISE: ", "GÜRÜLTÜ: ")) + (tr ? PRESET_TR : PRESET_EN)[presetIndex()];
   text(editing ? L("DRAW THE SOUND", "SESİ ÇİZ") : title.c_str(), BAR_X0, 10, 2, editing ? HOT_INK : LIT_INK);
   if (!editing) {
     String s = sleepLabel();
@@ -487,7 +491,7 @@ String Noise_Command(const String &arg)
     prefs.putUChar("sleep", sleep_min);
   }
   state.dirty = true;
-  String json = String("{\"on\":") + (Noise_On() ? "true" : "false") + ",\"preset\":\"" + PRESET_EN[min<int>(preset, CUSTOM)] +
+  String json = String("{\"on\":") + (Noise_On() ? "true" : "false") + ",\"preset\":\"" + PRESET_EN[presetIndex()] +
                 "\",\"sleep\":" + sleep_min + ",\"curve\":[";
   for (int i = 0; i < NOISE_BANDS; i++) json += String(i ? "," : "") + curve[i];
   return json + "]}";
