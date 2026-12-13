@@ -19,6 +19,7 @@
 #include "Px.h"
 #include "Snowglobe.h"
 #include "Radio.h"
+#include "Noise.h"
 #include "RadioFace.h"
 #include "Settings.h"
 #include "SettingsUi.h"
@@ -46,6 +47,7 @@ struct PageInfo {
 static const PageInfo PAGES[] = {
   { Mode::Clock, "clock", "CLOCK", "SAAT", false },
   { Mode::Radio, "radio", "RADIO", "RADYO", true },
+  { Mode::Noise, "noise", "NOISE", "GÜRÜLTÜ", true },
   { Mode::Weather, "weather", "WEATHER", "HAVA DURUMU", true },
   { Mode::Timer, "timer", "TIMER", "SAYAÇ", true },
   { Mode::Study, "study", "FOCUS", "ODAK", true },
@@ -126,6 +128,7 @@ struct Hint {
 static const Hint HINTS[] = {
   { Mode::Clock, "TAP THE BELL: ALARM ON/OFF", "ZİLE DOKUN: ALARM AÇ/KAPA" },
   { Mode::Radio, "TAP: PLAY / STOP", "DOKUN: ÇAL / DURDUR" },
+  { Mode::Noise, "NOISE: TAP PLAY, HOLD TO DRAW", "GÜRÜLTÜ: DOKUN ÇAL, BASILI ÇİZ" },
   { Mode::Weather, "SWIPE LEFT/RIGHT: NEXT PAGE", "SAĞA/SOLA KAYDIR: SAYFA" },
   { Mode::Timer, "TAP: START / PAUSE", "DOKUN: BAŞLAT / DURAKLAT" },
   { Mode::Study, "TAP: START / PAUSE", "DOKUN: BAŞLAT / DURAKLAT" },
@@ -220,6 +223,7 @@ static void startAlarm()
   state.mode = Mode::Clock;
   state.mode_until_ms = 0;
   state.dirty = true;
+  Noise_Stop();
   if (!Radio_On()) {
     radio_by_alarm = true;
     Radio_Play(Radio_Station());
@@ -945,6 +949,7 @@ void Gadget_Begin(uint16_t *canvas, I2cMasterBus *bus, void (*amp)(bool))
   alarm_m = prefs.getUChar("al_m", 30);
   egg_set_s = constrain(prefs.getUShort("egg", 600), 0, 99 * 60);
   Radio_Begin(bus, amp);
+  Noise_Begin();
   Radio_SetVolume(prefs.getUChar("volume", 30));
   int st = prefs.getUChar("st2", 6);
   if (st < settings::stationCount()) {
@@ -1096,6 +1101,8 @@ void Gadget_Tick(const DateTime &now)
     }
   }
   timerTick();
+  Noise_Tick();
+  if (state.mode != Mode::Noise) Noise_Leave();
   Apps_Tick();
   Study_Tick();
   Motion_Update();
@@ -1105,7 +1112,8 @@ bool Gadget_Draws(Mode m)
 {
   return m == Mode::Clock || m == Mode::Radio || m == Mode::Weather || m == Mode::Aquarium || m == Mode::Snow || m == Mode::Timer ||
          m == Mode::Fire || m == Mode::Sea || m == Mode::Study || m == Mode::Wave || m == Mode::Lava ||
-         m == Mode::Hourglass || m == Mode::Settings || m == Mode::Tools || m == Mode::Play || m == Mode::App;
+         m == Mode::Hourglass || m == Mode::Settings || m == Mode::Tools || m == Mode::Play || m == Mode::App ||
+         m == Mode::Noise;
 }
 
 void Gadget_Render(const DateTime &now)
@@ -1113,6 +1121,7 @@ void Gadget_Render(const DateTime &now)
   switch (state.mode) {
     case Mode::Clock: drawClock(now); break;
     case Mode::Radio: drawRadio(now); break;
+    case Mode::Noise: Noise_Draw(); break;
     case Mode::Weather: drawWeather(); break;
     case Mode::Timer: drawTimer(); break;
     case Mode::Aquarium: {
@@ -1164,6 +1173,7 @@ static uint32_t frameMsBase(Mode m)
   switch (m) {
     case Mode::Clock: return theme::current() == theme::C64 ? 50 : ringing ? 150 : 500;
     case Mode::Radio: return 50;
+    case Mode::Noise: return Noise_FrameMs();
     case Mode::Weather: return 60;
     case Mode::Aquarium: return 50;
     case Mode::Snow:
@@ -1264,11 +1274,20 @@ static void tapTimer(int x, int y)
 
 bool Gadget_TouchDown(int x, int y)
 {
+  if (state.mode == Mode::Noise && !ringing && Noise_TouchDown(x, y)) {  // draw mode: the finger paints the curve
+    last_touch_ms = millis();
+    return true;
+  }
   if (state.mode != Mode::App || ringing || phase == Phase::Done || (banner_prompt && bannerOn())) return false;
   if (!Apps_TouchDown(x, y)) return false;
   last_touch_ms = millis();
   state.dirty = true;
   return true;
+}
+
+void Gadget_TouchMove(int x, int y)
+{
+  if (state.mode == Mode::Noise) Noise_TouchMove(x, y);
 }
 
 void Gadget_Gesture(Gesture g, int x, int y)
@@ -1333,6 +1352,8 @@ void Gadget_Gesture(Gesture g, int x, int y)
         Seaside_Hold();
       } else if (state.mode == Mode::Wave) {
         Wave_Hold();
+      } else if (state.mode == Mode::Noise) {
+        Noise_Hold(x, y);
       } else if (state.mode == Mode::Radio) {
         RadioFace_Hold(x, y);
       } else if (state.mode == Mode::Settings) {
@@ -1343,6 +1364,7 @@ void Gadget_Gesture(Gesture g, int x, int y)
       switch (state.mode) {
         case Mode::Clock: tapClock(x, y); break;
         case Mode::Radio: tapRadio(x, y); break;
+        case Mode::Noise: Noise_Tap(x, y); break;
         case Mode::Weather:  // the next days for 12 s; a second tap goes back
           forecast_until = forecast_until && (int32_t)(millis() - forecast_until) < 0 ? 0 : millis() + 12000;
           break;
@@ -1396,6 +1418,7 @@ String Gadget_Command(const String &name, const String &arg)
     else if (!Apps_Open(arg.c_str())) return "{\"error\":\"unknown app\"}";
     return "{\"ok\":true}";
   }
+  if (name == "noise") return Noise_Command(arg);
   if (name == "radiotest") {  // settings page: play a stream before adding it
     if (arg.startsWith("http")) Radio_PlayUrl(arg.c_str());
     else Radio_Stop();

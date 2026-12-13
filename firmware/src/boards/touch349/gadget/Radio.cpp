@@ -30,6 +30,7 @@ static char want_url[256] = "", url_cur[256] = "";  // set by the UI thread, cop
 static volatile RadioState rstate = RadioState::Off;
 static volatile int volume_pct = 60;
 static volatile uint32_t ramp_start_ms = 0, ramp_ms = 0;
+static volatile RadioSource source = nullptr;
 
 static SemaphoreHandle_t title_mx = nullptr;
 static char title[160] = "";
@@ -402,6 +403,7 @@ static void radioTask(void *)
   int retries = 0;
   bool amp_on = false;
   static int16_t beep_buf[480 * 2];
+  static int16_t src_buf[480 * 2];
   for (;;) {
     if (cmd_pending) {
       cmd_pending = false;
@@ -435,6 +437,21 @@ static void radioTask(void *)
           rstate = RadioState::Failed;
         }
       }
+    }
+    RadioSource src = source;
+    if (src && !streaming && !audio->isRunning()) {  // a sound made here (noise): 10 ms at a time, beeps on top
+      if (!amp_on) {
+        amp(true);
+        amp_on = true;
+        delay(30);
+      }
+      bool more = src(src_buf, 480);
+      if (beepActive()) beepMix(src_buf, 480, false);
+      size_t written = 0;
+      i2s_channel_write(audio->getTxHandle(), src_buf, sizeof(src_buf), &written, 100);
+      last_sound_ms = millis();
+      if (!more && source == src) source = nullptr;
+      continue;
     }
     if (beepActive() && !audio->isRunning()) {
       if (!amp_on) {
@@ -497,6 +514,7 @@ void Radio_Play(int idx)
     return;
   }
   strlcpy(want_url, settings::station(idx).url.c_str(), sizeof(want_url));
+  source = nullptr;
   want_station = idx;
   station = idx;
   want_on = true;
@@ -506,6 +524,7 @@ void Radio_Play(int idx)
 void Radio_PlayUrl(const char *url)
 {
   strlcpy(want_url, url, sizeof(want_url));
+  source = nullptr;
   want_station = -1;
   want_on = true;
   cmd_pending = true;
@@ -542,6 +561,9 @@ String Radio_Title()
   t.trim();
   return t;
 }
+
+void Radio_SetSource(RadioSource src) { source = src; }
+RadioSource Radio_Source() { return source; }
 
 int Radio_Volume() { return volume_pct; }
 
