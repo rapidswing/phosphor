@@ -15,6 +15,9 @@
 //   hide=radio,snow         pages left out of the swipe ring (clock and settings cannot be hidden)
 //   group=80S|80s           radio button label (up to 6 letters) | full genre name; order = button order
 //   station=0|Heart 80s|http://...   group index | name | stream URL (MP3 or AAC over HTTP/HTTPS)
+//   mqtt_host=192.168.1.10  MQTT broker for Home Assistant (HomeAssistant.cpp); empty = off
+//   mqtt_port=1883  mqtt_user=...  mqtt_pass=...   the file keeps the password; the text that GET /api/settings
+//                           returns shows "********" instead, and that value posted back keeps the saved one
 
 #include <Arduino.h>
 
@@ -35,7 +38,7 @@ constexpr int MAX_GROUPS = 7;
 constexpr int MAX_STATIONS = 60;
 
 void begin();                                // mount the file system, load the file or the defaults
-String text();                               // all settings in the file format
+String text();                               // all settings in the file format (password masked)
 bool apply(const String &body, String &err); // parse, check, save, take effect
 uint32_t version();                          // goes up on every apply (weather refetches, radio reloads)
 
@@ -56,6 +59,12 @@ float lon();
 int focusMin();
 int shortMin();
 int longMin();
+
+// MQTT broker for Home Assistant; mqttHost() empty = no MQTT.
+String mqttHost();
+int mqttPort();
+String mqttUser();
+String mqttPass();
 
 int groupCount();
 const RadioGroup &group(int i);

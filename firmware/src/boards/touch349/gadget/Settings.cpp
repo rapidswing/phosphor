@@ -21,6 +21,8 @@ struct Values {
   int focus = 25, short_b = 5, long_b = 15;
   int night = 0;  // night dim window, index into NIGHTS (0 = off)
   String hide;    // comma list of hidden page keys
+  String mqtt_host, mqtt_user, mqtt_pass;
+  int mqtt_port = 1883;
   RadioGroup groups[MAX_GROUPS];
   int n_groups = 0;
   RadioStation stations[MAX_STATIONS];
@@ -53,7 +55,9 @@ static String clean(String s, int max_len)
   return s;
 }
 
-static String serialize(const Values &v)
+static const char *PASS_MASK = "********";
+
+static String serialize(const Values &v, bool mask_pass)
 {
   String out;
   out.reserve(256 + v.n_stations * 96);
@@ -68,6 +72,10 @@ static String serialize(const Values &v)
   out += "focus=" + String(v.focus) + "\n";
   out += "short=" + String(v.short_b) + "\n";
   out += "long=" + String(v.long_b) + "\n";
+  out += "mqtt_host=" + v.mqtt_host + "\n";
+  out += "mqtt_port=" + String(v.mqtt_port) + "\n";
+  out += "mqtt_user=" + v.mqtt_user + "\n";
+  out += "mqtt_pass=" + (mask_pass && v.mqtt_pass.length() ? String(PASS_MASK) : v.mqtt_pass) + "\n";
   for (int i = 0; i < v.n_groups; i++) out += "group=" + v.groups[i].key + "|" + v.groups[i].name + "\n";
   for (int i = 0; i < v.n_stations; i++)
     out += "station=" + String(v.stations[i].group) + "|" + v.stations[i].name + "|" + v.stations[i].url + "\n";
@@ -104,6 +112,13 @@ static bool parse(const String &body, Values &v, String &err)
     else if (k == "focus") v.focus = val.toInt();
     else if (k == "short") v.short_b = val.toInt();
     else if (k == "long") v.long_b = val.toInt();
+    else if (k == "mqtt_host") v.mqtt_host = clean(val, 64);
+    else if (k == "mqtt_port") v.mqtt_port = val.toInt();
+    else if (k == "mqtt_user") v.mqtt_user = clean(val, 64);
+    else if (k == "mqtt_pass") {
+      val.replace("\r", "");
+      if (val != PASS_MASK) v.mqtt_pass = val.substring(0, 64);  // the mask posted back: keep the saved one
+    }
     else if (k == "group") {
       if (!any_group) v.n_groups = 0, any_group = true;
       if (v.n_groups >= MAX_GROUPS) { err = "at most 7 radio groups"; return false; }
@@ -126,6 +141,8 @@ static bool parse(const String &body, Values &v, String &err)
   v.focus = constrain(v.focus, 1, 180);
   v.short_b = constrain(v.short_b, 1, 60);
   v.long_b = constrain(v.long_b, 1, 120);
+  if (v.mqtt_port < 1 || v.mqtt_port > 65535) v.mqtt_port = 1883;
+  if (v.mqtt_host.startsWith("mqtt://")) v.mqtt_host = v.mqtt_host.substring(7);
   if (v.n_groups < 1) { err = "need at least one radio group"; return false; }
   if (v.n_stations < 1) { err = "need at least one station"; return false; }
   for (int i = 0; i < v.n_stations; i++)
@@ -138,7 +155,7 @@ static bool save(const Values &v)
   if (!fs_ok) return false;
   File f = LittleFS.open("/settings.tmp", "w");
   if (!f) return false;
-  String s = serialize(v);
+  String s = serialize(v, false);
   bool ok = f.print(s) == s.length();
   f.close();
   if (!ok) return false;
@@ -218,7 +235,7 @@ void begin()
   else Serial.printf("settings: bad file (%s), using defaults\n", err.c_str());
 }
 
-String text() { return serialize(cur); }
+String text() { return serialize(cur, true); }
 
 bool apply(const String &body, String &err)
 {
@@ -267,6 +284,10 @@ float lon() { return cur.lon; }
 int focusMin() { return cur.focus; }
 int shortMin() { return cur.short_b; }
 int longMin() { return cur.long_b; }
+String mqttHost() { return cur.mqtt_host; }
+int mqttPort() { return cur.mqtt_port; }
+String mqttUser() { return cur.mqtt_user; }
+String mqttPass() { return cur.mqtt_pass; }
 int groupCount() { return cur.n_groups; }
 const RadioGroup &group(int i) { return cur.groups[constrain(i, 0, cur.n_groups - 1)]; }
 int stationCount() { return cur.n_stations; }
