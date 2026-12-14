@@ -153,7 +153,7 @@ button.warn:hover { border-color: var(--hot); color: var(--hot); }
 
 <script>
 const $ = s => document.querySelector(s);
-let S = { city: '', lat: 0, lon: 0, lang: 'en', h24: '1', unit: 'c', night: '0', timeout_usb: '0', timeout_batt: '300', hide: '', focus: 25, short: 5, long: 15, groups: [], stations: [] };
+let S = { city: '', lat: 0, lon: 0, lang: 'en', h24: '1', unit: 'c', night: '0', timeout_usb: '0', timeout_batt: '60', hide: '', focus: 25, short: 5, long: 15, groups: [], stations: [] };
 
 const TR = {
   't-title': 'Ayarlar', 't-sub': 'Kaydet’e basınca cihazda hemen geçerli olur.', 't-loc': 'Konum', 't-now': 'Hava ve saat:',
@@ -186,7 +186,7 @@ function parse(text) {
   return s;
 }
 function serialize() {
-  let t = `city=${S.city}\nlat=${S.lat}\nlon=${S.lon}\nlang=${S.lang}\nh24=${S.h24}\nunit=${S.unit}\nnight=${S.night || 0}\ntimeout_usb=${S.timeout_usb || 0}\ntimeout_batt=${S.timeout_batt || 300}\nhide=${S.hide || ''}\nfocus=${$('#focus').value}\nshort=${$('#short').value}\nlong=${$('#long').value}\n`;
+  let t = `city=${S.city}\nlat=${S.lat}\nlon=${S.lon}\nlang=${S.lang}\nh24=${S.h24}\nunit=${S.unit}\nnight=${S.night || 0}\ntimeout_usb=${S.timeout_usb || 0}\ntimeout_batt=${S.timeout_batt || 60}\nhide=${S.hide || ''}\nfocus=${$('#focus').value}\nshort=${$('#short').value}\nlong=${$('#long').value}\n`;
   S.groups.forEach(g => t += `group=${g.key}|${g.name}\n`);
   S.stations.forEach(s => t += `station=${s.g}|${s.name}|${s.url}\n`);
   return t;
@@ -218,7 +218,7 @@ function render() {
   seg('unit', S.unit || 'c', v => { S.unit = v; render(); dirty(); });
   seg('night', String(S.night || '0'), v => { S.night = v; render(); dirty(); });
   seg('timeout_usb', String(S.timeout_usb || '0'), v => { S.timeout_usb = v; render(); dirty(); });
-  seg('timeout_batt', String(S.timeout_batt || '300'), v => { S.timeout_batt = v; render(); dirty(); });
+  seg('timeout_batt', String(S.timeout_batt || '60'), v => { S.timeout_batt = v; render(); dirty(); });
   renderPages();
   texts();
   const box = $('#groups'); box.innerHTML = '';

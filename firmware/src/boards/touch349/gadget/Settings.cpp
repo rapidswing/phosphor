@@ -21,7 +21,7 @@ struct Values {
   int focus = 25, short_b = 5, long_b = 15;
   int night = 0;  // night dim window, index into NIGHTS (0 = off)
   int timeout_usb = 0;     // screen off after this many idle seconds on USB, 0 = never
-  int timeout_batt = 300;  // the same on battery, never 0
+  int timeout_batt = 60;   // the same on battery, never 0
   String hide;    // comma list of hidden page keys
   RadioGroup groups[MAX_GROUPS];
   int n_groups = 0;
