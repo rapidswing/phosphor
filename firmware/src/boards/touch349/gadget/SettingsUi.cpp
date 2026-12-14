@@ -21,7 +21,7 @@ using namespace vfd;
 // Items and texts
 // ---------------------------------------------------------------------------------------------------------------------
 
-enum Item : uint8_t { THEME, CLOCK, UNITS, LANG, BRIGHT, CITY, CYCLE, HOLIDAYS, NIGHT, TIMEOUT, PAGES, HELP, WIFI, ABOUT, ITEM_COUNT };
+enum Item : uint8_t { THEME, CLOCK, UNITS, LANG, BRIGHT, CITY, CYCLE, HOLIDAYS, NIGHT, TIMEOUT_USB, TIMEOUT_BATT, PAGES, HELP, WIFI, ABOUT, ITEM_COUNT };
 
 struct ItemText {
   const char *en, *tr;            // in the list
@@ -38,7 +38,8 @@ static const ItemText ITEMS[ITEM_COUNT] = {
   { "AUTO PAGE", "OTO SAYFA", "AMBIENT PAGES TURN BY THEMSELVES", "SAHNELER KENDİLİĞİNDEN DÖNER" },
   { "HOLIDAYS", "YILBAŞI", "WINTER LIGHTS ON THE SNOW PAGE", "KAR SAYFASINDA YILBAŞI IŞIKLARI" },
   { "NIGHT DIM", "GECE KISMA", "SCREEN DIMS AT NIGHT", "EKRAN GECE KISILIR" },
-  { "SCREEN OFF", "EKRAN KAPAT", "SCREEN OFF WHEN NOT TOUCHED", "DOKUNULMAYINCA EKRAN KAPANIR" },
+  { "SCREEN USB", "EKRAN USB", "SCREEN OFF IDLE, PLUGGED IN", "BOŞTA EKRAN KAPANIR, PRİZDE" },
+  { "SCREEN BATT", "EKRAN PİL", "SCREEN OFF IDLE, ON BATTERY", "BOŞTA EKRAN KAPANIR, PİLDE" },
   { "PAGES", "SAYFALAR", "TAP THE NAME: SHOW OR HIDE", "İSME DOKUN: GÖSTER YA DA GİZLE" },
   { "HELP", "YARDIM", nullptr, nullptr },
   { "WI-FI", "WI-FI", nullptr, nullptr },
@@ -333,11 +334,16 @@ static void change(int dir)
     }
     case HOLIDAYS: SettingsUi_SetHolidays((xmasMode() + dir + 3) % 3); break;
     case NIGHT: apply((String("night=") + (settings::nightMode() + dir + settings::NIGHT_MODES) % settings::NIGHT_MODES + "\n").c_str()); break;
-    case TIMEOUT: {
-      int i = 0;
-      while (i < settings::TIMEOUT_COUNT - 1 && settings::TIMEOUTS[i] < settings::screenTimeoutMin()) i++;
-      i = (i + dir + settings::TIMEOUT_COUNT) % settings::TIMEOUT_COUNT;
-      apply(String("timeout=") + settings::TIMEOUTS[i] + "\n");
+    case TIMEOUT_USB:
+    case TIMEOUT_BATT: {
+      // Steps 15 s .. 5 min, then "never" after 5 min on USB only (battery wraps from 5 min back to 15 s).
+      bool usb = sel == TIMEOUT_USB;
+      int n = settings::TIMEOUT_COUNT - 1, cur = settings::screenTimeoutSec(usb);  // n steps without the 0
+      int steps = usb ? n + 1 : n, i = 0;                                            // i: 0..n-1 the times, n = never
+      if (cur == 0) i = n;
+      else while (i < n - 1 && settings::TIMEOUTS[i + 1] < cur) i++;
+      i = (i + dir + steps) % steps;
+      apply(String(usb ? "timeout_usb=" : "timeout_batt=") + (i == n ? 0 : settings::TIMEOUTS[i + 1]) + "\n");
       break;
     }
     case PAGES: page_sel = (page_sel + dir + Gadget_PageCount()) % Gadget_PageCount(); break;
@@ -459,10 +465,15 @@ static void drawValue()
       }
       break;
     }
-    case TIMEOUT: {
-      int m = settings::screenTimeoutMin();
-      value = m ? String(m) + L(" MIN", " DK") : String(L("NEVER", "HİÇBİR ZAMAN"));
-      note = m ? L("TOUCH WAKES IT, SOUND PLAYS ON", "DOKUNUNCA AÇILIR, SES SÜRER") : L("STAYS ON (PWR: OFF/ON)", "HEP AÇIK (PWR: KAPA/AÇ)");
+    case TIMEOUT_USB:
+    case TIMEOUT_BATT: {
+      int s = settings::screenTimeoutSec(sel == TIMEOUT_USB);
+      value = !s ? String(L("NEVER", "HİÇBİR ZAMAN")) : s < 60 ? String(s) + L(" SEC", " SN") : String(s / 60) + L(" MIN", " DK");
+      bool now_here = state.charging == (sel == TIMEOUT_USB);
+      note = !s ? L("STAYS ON (PWR: OFF/ON)", "HEP AÇIK (PWR: KAPA/AÇ)")
+           : now_here ? L("IN USE NOW, TOUCH WAKES", "ŞU AN GEÇERLİ, DOKUN: AÇILIR")
+                      : L("TOUCH WAKES, SOUND PLAYS ON", "DOKUNUNCA AÇILIR, SES SÜRER");
+      note_hot = now_here && s;
       break;
     }
     default: break;

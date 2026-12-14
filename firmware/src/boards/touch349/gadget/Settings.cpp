@@ -20,7 +20,8 @@ struct Values {
   bool fahr = false;
   int focus = 25, short_b = 5, long_b = 15;
   int night = 0;  // night dim window, index into NIGHTS (0 = off)
-  int timeout = 0;  // screen off after this many idle minutes, 0 = never
+  int timeout_usb = 0;     // screen off after this many idle seconds on USB, 0 = never
+  int timeout_batt = 300;  // the same on battery, never 0
   String hide;    // comma list of hidden page keys
   RadioGroup groups[MAX_GROUPS];
   int n_groups = 0;
@@ -65,7 +66,8 @@ static String serialize(const Values &v)
   out += String("h24=") + (v.h24 ? "1" : "0") + "\n";
   out += String("unit=") + (v.fahr ? "f" : "c") + "\n";
   out += "night=" + String(v.night) + "\n";
-  out += "timeout=" + String(v.timeout) + "\n";
+  out += "timeout_usb=" + String(v.timeout_usb) + "\n";
+  out += "timeout_batt=" + String(v.timeout_batt) + "\n";
   out += "hide=" + v.hide + "\n";
   out += "focus=" + String(v.focus) + "\n";
   out += "short=" + String(v.short_b) + "\n";
@@ -98,7 +100,8 @@ static bool parse(const String &body, Values &v, String &err)
     else if (k == "h24") v.h24 = val.toInt() != 0;
     else if (k == "unit") v.fahr = val.startsWith("f");
     else if (k == "night") v.night = constrain(val.toInt(), 0, NIGHT_MODES - 1);
-    else if (k == "timeout") v.timeout = constrain(val.toInt(), 0, 240);
+    else if (k == "timeout_usb") v.timeout_usb = constrain(val.toInt(), 0, 3600);
+    else if (k == "timeout_batt") v.timeout_batt = constrain(val.toInt(), 15, 3600);
     else if (k == "hide") {
       val.trim();
       val.toLowerCase();
@@ -288,7 +291,7 @@ bool tr() { return cur.tr; }
 bool h24() { return cur.h24; }
 bool fahrenheit() { return cur.fahr; }
 int nightMode() { return cur.night; }
-int screenTimeoutMin() { return cur.timeout; }
+int screenTimeoutSec(bool on_usb) { return on_usb ? cur.timeout_usb : cur.timeout_batt; }
 // Window of each night mode as start and end minute of the day (it wraps past midnight when start > end).
 bool nightWindow(int mode, int &start_min, int &end_min)
 {
