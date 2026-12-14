@@ -116,7 +116,7 @@ menu (in a game, from the pause or title screen).
 ![The Settings page, Amiga-style](media/screens/settings-amiga.png)
 
 The last page. Look, clock style, temperature unit, language (English or Turkish), brightness, city, auto page turn,
-holiday lights, night dimming, which pages show, help pages for every gesture, Wi-Fi (with a QR code that opens the
+holiday lights, night dimming, screen off when idle, which pages show, help pages for every gesture, Wi-Fi (with a QR code that opens the
 settings page on your phone) and About (version, and a note when a newer one is out).
 
 ## Setup

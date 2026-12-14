@@ -67,6 +67,7 @@ class Touch349Board : public Board {
   int dimLevel() const override { return dim_pct_; }
   void setDisplayOn(bool on) override;
   int displayOn() const override { return display_on_ ? 1 : 0; }
+  uint32_t lastInputMs() const override { return last_input_ms_; }
   bool snapshot(uint8_t *out) override;
   bool ownsPages() const override { return true; }
   void tick(const DateTime &now) override { Gadget_Tick(now); }
@@ -135,6 +136,7 @@ class Touch349Board : public Board {
   int brightness_pct_ = 78;  // the factory duty (200 of 255) until someone sets it; kept across restarts
 
   bool display_on_ = true;
+  uint32_t last_input_ms_ = 0;   // last touch, button press or screen switched on
   bool unfold_next_ = true;      // the next picture comes in with the power-on transition (also at boot)
   uint32_t level_until_ms_ = 0;  // brightness overlay on screen until then
   int level_dir_ = -1;           // BOOT walks the levels down to the dimmest, then back up

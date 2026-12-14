@@ -1072,11 +1072,53 @@ static void dimTick(const DateTime &now)
   }
 }
 
+// Screen timeout (settings: timeout_usb / timeout_batt seconds, picked by state.charging; 0 = never). After that long
+// without a touch the screen goes dark the same way as a PWR tap: the board keeps running, so the radio, noise, timers
+// and the alarm carry on, and a touch or a button wakes it (that first touch only wakes). For the last third of the time,
+// at most IDLE_WARN_MS, the light sinks to a third, so a glance at it is enough to notice and a touch keeps it on; the dimming it found (night, low battery, or none) comes back either way. A ringing
+// alarm or a finished timer holds the screen on, and both switch it on themselves; so does the LAMP tool, whose light is
+// the point of it.
+#define IDLE_WARN_MS 10000
+static bool idle_warned = false;
+static int idle_saved_dim = -1;  // the board's dimLevel() before the warning
+
+static void idleEndWarning()
+{
+  if (!idle_warned) return;
+  idle_warned = false;
+  board().setDim(idle_saved_dim);
+}
+
+static void idleTick()
+{
+  int secs = settings::screenTimeoutSec(state.charging);
+  bool lamp = state.mode == Mode::App && !strcmp(Apps_Key(), "lamp");
+  if (!secs || board().displayOn() != 1 || ringing || phase == Phase::Done || lamp) {
+    idleEndWarning();
+    return;
+  }
+  uint32_t idle = millis() - board().lastInputMs(), limit = (uint32_t)secs * 1000;
+  if (idle >= limit) {
+    board().setDisplayOn(false);
+    idleEndWarning();  // the screen is dark: this only restores the level it comes back at
+  } else if (idle >= limit - min<uint32_t>(IDLE_WARN_MS, limit / 3)) {
+    if (!idle_warned) {
+      idle_saved_dim = board().dimLevel();
+      int light = idle_saved_dim >= 0 ? min(idle_saved_dim, board().brightness()) : board().brightness();
+      idle_warned = true;
+      if (light > 5) board().setDim(max(5, light / 3));
+    }
+  } else {
+    idleEndWarning();  // touched during the warning
+  }
+}
+
 void Gadget_Tick(const DateTime &now)
 {
   settings::tick();
   hintTick();
   dimTick(now);
+  idleTick();
   SettingsUi_Tick();
   autoPage();
   int day = now.year * 400 + now.month * 32 + now.day;
