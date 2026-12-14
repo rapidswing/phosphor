@@ -353,6 +353,7 @@ void Touch349Board::setDisplayOn(bool on)
   }
   level_until_ms_ = 0;
   if (on) {
+    last_input_ms_ = millis();  // the screen timeout starts over
     setPowerLatch(true);  // PWR hold may have opened it
     display_on_ = true;
     unfold_next_ = true;
@@ -646,6 +647,7 @@ void Touch349Board::checkButtons(uint32_t now_ms)
   if (!pwr_armed_) {
     pwr_armed_ = !pwr;
   } else if (pwr) {
+    last_input_ms_ = now_ms;
     if (!pwr_down_ms_) {
       pwr_down_ms_ = now_ms;
       pwr_held_ = false;
@@ -666,6 +668,7 @@ void Touch349Board::checkButtons(uint32_t now_ms)
 
   bool boot = digitalRead(BOOT_PIN) == LOW;
   if (boot) {
+    last_input_ms_ = now_ms;
     if (!boot_down_ms_) {
       boot_down_ms_ = now_ms;
       boot_held_ = false;
@@ -703,6 +706,7 @@ bool Touch349Board::keyDown()
     last_poll_ms_ = now_ms;
     int x = 0, y = 0;
     bool down = readTouch(x, y);
+    if (down) last_input_ms_ = now_ms;  // a finger on the glass keeps the screen on
     if (!display_on_) {
       if (down && !touching_) {
         setDisplayOn(true);  // a touch wakes the dark screen, and does nothing else

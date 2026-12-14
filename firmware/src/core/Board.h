@@ -63,6 +63,8 @@ class Board {
   // Screen off/on without cutting power (backlight dark, nothing drawn). displayOn() is -1 without a control.
   virtual void setDisplayOn(bool on) {}
   virtual int displayOn() const { return -1; }
+  // millis() of the last touch or button press (or the screen switched on): the screen timeout counts from it.
+  virtual uint32_t lastInputMs() const { return 0; }
 
   // A board that runs its own pages with touch navigation (the 3.49 bar as a desk gadget): home is the clock, the
   // board turns touches into page changes itself (keyDown() stays false), tick() runs every loop, and animated pages

@@ -12,6 +12,7 @@
 //   h24=1                   24-hour clock
 //   unit=c                  c | f, temperatures (and wind in mph with f)
 //   focus=25  short=5  long=15   pomodoro minutes
+//   timeout=5               screen off after this many minutes without a touch (0 = never)
 //   hide=radio,snow         pages left out of the swipe ring (clock and settings cannot be hidden)
 //   group=80S|80s           radio button label (up to 6 letters) | full genre name; order = button order
 //   station=0|Heart 80s|http://...   group index | name | stream URL (MP3 or AAC over HTTP/HTTPS)
@@ -47,6 +48,11 @@ constexpr int NIGHT_MODES = 4;
 constexpr int NIGHT_DIM_PCT = 15;
 int nightMode();
 bool nightWindow(int mode, int &start_min, int &end_min);  // false for "off"
+// Screen timeout: the screen goes dark after this many minutes without a touch or a button (0 = never). The board
+// keeps running (radio, noise, timers, alarm); a touch wakes it. TIMEOUTS are the steps the on-device setting offers.
+constexpr uint8_t TIMEOUTS[] = { 0, 1, 2, 5, 10, 15, 30, 60 };
+constexpr int TIMEOUT_COUNT = sizeof(TIMEOUTS);
+int screenTimeoutMin();
 String city();
 // Pages hidden from the ring, by page key ("radio", "snow", ...), as the comma list of the file.
 bool pageHidden(const char *key);

@@ -21,7 +21,7 @@ using namespace vfd;
 // Items and texts
 // ---------------------------------------------------------------------------------------------------------------------
 
-enum Item : uint8_t { THEME, CLOCK, UNITS, LANG, BRIGHT, CITY, CYCLE, HOLIDAYS, NIGHT, PAGES, HELP, WIFI, ABOUT, ITEM_COUNT };
+enum Item : uint8_t { THEME, CLOCK, UNITS, LANG, BRIGHT, CITY, CYCLE, HOLIDAYS, NIGHT, TIMEOUT, PAGES, HELP, WIFI, ABOUT, ITEM_COUNT };
 
 struct ItemText {
   const char *en, *tr;            // in the list
@@ -38,6 +38,7 @@ static const ItemText ITEMS[ITEM_COUNT] = {
   { "AUTO PAGE", "OTO SAYFA", "AMBIENT PAGES TURN BY THEMSELVES", "SAHNELER KENDİLİĞİNDEN DÖNER" },
   { "HOLIDAYS", "YILBAŞI", "WINTER LIGHTS ON THE SNOW PAGE", "KAR SAYFASINDA YILBAŞI IŞIKLARI" },
   { "NIGHT DIM", "GECE KISMA", "SCREEN DIMS AT NIGHT", "EKRAN GECE KISILIR" },
+  { "SCREEN OFF", "EKRAN KAPAT", "SCREEN OFF WHEN NOT TOUCHED", "DOKUNULMAYINCA EKRAN KAPANIR" },
   { "PAGES", "SAYFALAR", "TAP THE NAME: SHOW OR HIDE", "İSME DOKUN: GÖSTER YA DA GİZLE" },
   { "HELP", "YARDIM", nullptr, nullptr },
   { "WI-FI", "WI-FI", nullptr, nullptr },
@@ -332,6 +333,13 @@ static void change(int dir)
     }
     case HOLIDAYS: SettingsUi_SetHolidays((xmasMode() + dir + 3) % 3); break;
     case NIGHT: apply((String("night=") + (settings::nightMode() + dir + settings::NIGHT_MODES) % settings::NIGHT_MODES + "\n").c_str()); break;
+    case TIMEOUT: {
+      int i = 0;
+      while (i < settings::TIMEOUT_COUNT - 1 && settings::TIMEOUTS[i] < settings::screenTimeoutMin()) i++;
+      i = (i + dir + settings::TIMEOUT_COUNT) % settings::TIMEOUT_COUNT;
+      apply(String("timeout=") + settings::TIMEOUTS[i] + "\n");
+      break;
+    }
     case PAGES: page_sel = (page_sel + dir + Gadget_PageCount()) % Gadget_PageCount(); break;
     case HELP: help_page = (help_page + dir + HELP_COUNT) % HELP_COUNT; break;
     default: return;
@@ -449,6 +457,12 @@ static void drawValue()
         value = w;
         note = String(L("SCREEN TO ", "EKRAN %")) + settings::NIGHT_DIM_PCT + L("%", "");
       }
+      break;
+    }
+    case TIMEOUT: {
+      int m = settings::screenTimeoutMin();
+      value = m ? String(m) + L(" MIN", " DK") : String(L("NEVER", "HİÇBİR ZAMAN"));
+      note = m ? L("TOUCH WAKES IT, SOUND PLAYS ON", "DOKUNUNCA AÇILIR, SES SÜRER") : L("STAYS ON (PWR: OFF/ON)", "HEP AÇIK (PWR: KAPA/AÇ)");
       break;
     }
     default: break;
