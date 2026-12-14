@@ -193,6 +193,7 @@ void setup()
 {
   Serial.begin(115200);
   delay(300);
+  Watchdog_Unplanned();  // reads (and clears) the stuck-restart mark before anything can restart again
 
   board().begin();
   Preferences prefs;
@@ -212,7 +213,7 @@ void setup()
 
 void loop()
 {
-  Watchdog_Feed();
+  Watchdog_LoopPass();
   Net_Loop();
   handleKey();
 

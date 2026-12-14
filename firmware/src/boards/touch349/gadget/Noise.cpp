@@ -4,6 +4,8 @@
 #include <Preferences.h>
 #include <esp_heap_caps.h>
 #include <math.h>
+#include "../../../core/Board.h"
+#include "../../../core/Watchdog.h"
 #include "../../../core/state.h"
 #include "Radio.h"
 #include "Settings.h"
@@ -303,8 +305,44 @@ void Noise_Begin()
   curve_gen = curve_gen + 1;
 }
 
+// Kept in RTC memory through a restart nobody asked for (a crash, a watchdog, a stuck main loop): the noise comes back
+// on by itself, with what was left of the sleep timer and the screen as dark as it was, so a night is not cut short.
+struct Resume {
+  uint32_t magic;          // RESUME_MAGIC while the noise plays
+  uint32_t sleep_left_ms;  // 0 = no countdown
+  uint32_t screen_off;
+};
+static RTC_NOINIT_ATTR Resume resume;
+static const uint32_t RESUME_MAGIC = 0x4E015E01;
+
+static void resumeTick()
+{
+  static bool checked = false;
+  if (!checked) {
+    if (!Radio_Ready() || millis() < 3000) return;  // let the boot settle; until then the saved state stays as it was
+    checked = true;
+    if (resume.magic == RESUME_MAGIC && Watchdog_Unplanned()) {
+      uint32_t left = resume.sleep_left_ms;
+      bool dark = resume.screen_off == 1;
+      Serial.printf("noise: back on after an unplanned restart (sleep %u s left)\n", (unsigned)(left / 1000));
+      Noise_Start();
+      sleep_end_ms = left ? millis() + left : 0;
+      if (dark) board().setDisplayOn(false);
+    }
+  }
+  if (Noise_On()) {
+    int32_t left = sleep_end_ms ? (int32_t)(sleep_end_ms - millis()) : 0;
+    resume.sleep_left_ms = left > 0 ? left : 0;
+    resume.screen_off = board().displayOn() == 0;
+    resume.magic = RESUME_MAGIC;
+  } else {
+    resume.magic = 0;
+  }
+}
+
 void Noise_Tick()
 {
+  resumeTick();
   if (sleep_end_ms && Noise_On() && (int32_t)(millis() - sleep_end_ms) >= 0) {
     stopWithFade(30);  // a slow fade, so it does not wake anyone
   }
