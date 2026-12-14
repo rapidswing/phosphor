@@ -14,6 +14,7 @@
 #include <esp_lcd_panel_io.h>
 #include "ExternLib/axs15231b/esp_lcd_axs15231b.h"
 #include "../../core/net.h"
+#include "../../core/Watchdog.h"
 #include "../../hw/adc_bsp.h"
 #include "../../hw/i2c_equipment.h"
 
@@ -542,9 +543,7 @@ bool Touch349Board::waitFlush()
   flush_fails_++;
   Serial.printf("display: flush timeout (%d)\n", flush_fails_);
   if (flush_fails_ >= FLUSH_MAX_FAILS) {
-    Serial.println("display: stuck, restarting");
-    delay(50);
-    ESP.restart();
+    Watchdog_Restart("display stuck");
   }
   return false;
 }
@@ -558,16 +557,33 @@ bool Touch349Board::acceptFrame(const uint8_t *buf, size_t len, uint8_t *out) co
   return true;
 }
 
+// The main loop asks for the time on every pass (200 times a second), and the RTC shares its bus with the expander, the
+// codec and the motion sensor (read 500 times a second): one read every RTC_READ_MS is plenty for a clock showing
+// seconds, and keeps that bus quieter. A read that fails (or reads nonsense) keeps the last good time.
+#define RTC_READ_MS 200
+
 DateTime Touch349Board::now()
 {
+  uint32_t ms = millis();
+  if (rtc_cached_ && ms - rtc_read_ms_ < RTC_READ_MS) {
+    return rtc_cache_;
+  }
   rtcTimeStruct_t t;
   Rtc_GetTime(&t);
-  return { t.year, t.month, t.day, t.hour, t.minute, t.second };
+  rtc_read_ms_ = ms;
+  if (t.month >= 1 && t.month <= 12 && t.day >= 1 && t.day <= 31 && t.hour < 24 && t.minute < 60 && t.second < 60) {
+    rtc_cache_ = { t.year, t.month, t.day, t.hour, t.minute, t.second };
+    rtc_cached_ = true;
+  } else if (!rtc_cached_) {
+    return { t.year, t.month, t.day, t.hour, t.minute, t.second };
+  }
+  return rtc_cache_;
 }
 
 void Touch349Board::setTime(const DateTime &t)
 {
   Rtc_SetTime(t.year, t.month, t.day, t.hour, t.minute, t.second);
+  rtc_cached_ = false;  // the next now() reads the new time
 }
 
 Sensors Touch349Board::readSensors()

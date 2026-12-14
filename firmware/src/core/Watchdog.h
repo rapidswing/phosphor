@@ -8,6 +8,21 @@
 
 #define WATCHDOG_S 40
 
+// The watchdog only sees a loop that stops. A loop that still comes round, but takes seconds a pass (every pass waiting
+// out a timeout), looks dead from outside: taps and button presses fall between passes. Watchdog_LoopPass() (once per
+// pass, in place of Watchdog_Feed) restarts the board when SLOW_PASSES passes in a row each took over SLOW_PASS_MS.
+// One long pass (a firmware upload, a settings import) does not count.
+#define SLOW_PASS_MS 2000
+#define SLOW_PASSES 4
+
+// Restarts on purpose after something got stuck. Unlike ESP.restart(), the next boot knows it was not asked for
+// (Watchdog_Unplanned), so what was playing can come back on by itself.
+[[noreturn]] void Watchdog_Restart(const char *why);
+void Watchdog_LoopPass();
+// True after a restart nobody asked for: a crash, a watchdog, or Watchdog_Restart(). Not after power-on, flashing over
+// USB, or ESP.restart() (settings, Wi-Fi reset, OTA).
+bool Watchdog_Unplanned();
+
 inline void Watchdog_Begin()
 {
   esp_task_wdt_config_t cfg = {};

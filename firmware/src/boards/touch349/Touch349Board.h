@@ -136,6 +136,9 @@ class Touch349Board : public Board {
   int brightness_pct_ = 78;  // the factory duty (200 of 255) until someone sets it; kept across restarts
 
   bool display_on_ = true;
+  DateTime rtc_cache_ = {};      // the last good RTC read, and when (now() reads the chip at most every RTC_READ_MS)
+  uint32_t rtc_read_ms_ = 0;
+  bool rtc_cached_ = false;
   uint32_t last_input_ms_ = 0;   // last touch, button press or screen switched on
   bool unfold_next_ = true;      // the next picture comes in with the power-on transition (also at boot)
   uint32_t level_until_ms_ = 0;  // brightness overlay on screen until then
