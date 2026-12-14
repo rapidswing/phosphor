@@ -6,7 +6,8 @@
 // These are only the defaults: the list people actually hear lives in the settings file (Settings.h) and is edited
 // from the settings page.
 
-// The 7th button: EDM (drum & bass and tech house, verified 2026-12-14: HTTP 200, audio/mpeg). The old Turkish 90s
+// The 7th button: EDM (drum & bass and tech house, verified 2026-12-14: HTTP 200, audio/mpeg). Plain http: the
+// first build used https URLs for these and they hung on "Connecting" on the board. The old Turkish 90s
 // group is kept below; build with -DPHOSPHOR_TR90=1 to put it back on that button instead.
 #ifndef PHOSPHOR_TR90
 #define PHOSPHOR_TR90 0
@@ -78,12 +79,25 @@ static const DefaultStation DEFAULT_STATIONS[] = {
   { 6, "RETRO TURK", "http://playerservices.streamtheworld.com/api/livestream-redirect/RETROTURK_SC" },  // mp3 64 kbps
   { 6, "RADYO VIVA", "http://edge1.radyotvonline.net/shoutcast/play/radyoviva" },  // aac 128 kbps
 #else
-  { 6, "BASSDRIVE", "https://ice.bassdrive.net/stream" },  // mp3 128 kbps, drum & bass
-  { 6, "DNB RADIO", "https://fw.dnbradio.com/dnbradio_main.mp3" },  // mp3 320 kbps, drum & bass
-  { 6, "SUNSHINE TECH", "https://stream.sunshine-live.de/sp4/mp3-128/stream.sunshine-live.de/" },  // mp3 128 kbps, tech house
-  { 6, "BIGFM DEEPTECH", "https://stream.bigfm.de/deeptechhouse/mp3-128/" },  // mp3 128 kbps, deep & tech house
-  { 6, "IBIZA1 TECH", "https://stream.rcs.revma.com/8raz1spmh8tvv" },  // mp3, tech house
-  { 6, "SUBLINE", "https://r.bgp.rodeo/listen/subline/radio.mp3" },  // mp3 320 kbps, bass & tech house
+  { 6, "BASSDRIVE", "http://ice.bassdrive.net/stream" },  // mp3 128 kbps, drum & bass
+  { 6, "DNB RADIO", "http://azura.drmnbss.org/listen/dnbradio/radio.mp3" },  // mp3 320 kbps, drum & bass
+  { 6, "SUNSHINE TECH", "http://stream.sunshine-live.de/sp4/mp3-128/stream.sunshine-live.de/" },  // mp3 128 kbps, tech house
+  { 6, "BIGFM DEEPTECH", "http://stream.bigfm.de/deeptechhouse/mp3-128/" },  // mp3 128 kbps, deep & tech house
+  { 6, "IBIZA1 TECH", "http://stream.rcs.revma.com/8raz1spmh8tvv" },  // mp3, tech house
+  { 6, "SUBLINE", "http://r.bgp.rodeo/listen/subline/radio.mp3" },  // mp3 320 kbps, bass & tech house
 #endif
 };
 static constexpr int DEFAULT_STATION_COUNT = sizeof(DEFAULT_STATIONS) / sizeof(DEFAULT_STATIONS[0]);
+
+// Default URLs that were replaced: a saved list that still has the old one gets the new one on boot (Settings.cpp).
+struct ReplacedUrl {
+  const char *from, *to;
+};
+static const ReplacedUrl REPLACED_URLS[] = {
+  { "https://ice.bassdrive.net/stream", "http://ice.bassdrive.net/stream" },
+  { "https://fw.dnbradio.com/dnbradio_main.mp3", "http://azura.drmnbss.org/listen/dnbradio/radio.mp3" },
+  { "https://stream.sunshine-live.de/sp4/mp3-128/stream.sunshine-live.de/", "http://stream.sunshine-live.de/sp4/mp3-128/stream.sunshine-live.de/" },
+  { "https://stream.bigfm.de/deeptechhouse/mp3-128/", "http://stream.bigfm.de/deeptechhouse/mp3-128/" },
+  { "https://stream.rcs.revma.com/8raz1spmh8tvv", "http://stream.rcs.revma.com/8raz1spmh8tvv" },
+  { "https://r.bgp.rodeo/listen/subline/radio.mp3", "http://r.bgp.rodeo/listen/subline/radio.mp3" },
+};

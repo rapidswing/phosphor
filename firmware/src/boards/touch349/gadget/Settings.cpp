@@ -217,6 +217,19 @@ static bool migrateTr90(Values &v)
 }
 #endif
 
+// Saved stations whose URL is a default that was later replaced (REPLACED_URLS) get the new URL.
+static bool migrateUrls(Values &v)
+{
+  bool changed = false;
+  for (int i = 0; i < v.n_stations; i++)
+    for (const ReplacedUrl &r : REPLACED_URLS)
+      if (v.stations[i].url == r.from) {
+        v.stations[i].url = r.to;
+        changed = true;
+      }
+  return changed;
+}
+
 void begin()
 {
   defaults(cur);
@@ -242,9 +255,11 @@ void begin()
   String err;
   if (parse(body, v, err)) {
     cur = v;
+    bool changed = migrateUrls(cur);
 #if !PHOSPHOR_TR90
-    if (migrateTr90(cur)) Serial.printf("settings: TR90 radio group replaced by EDM, %s\n", save(cur) ? "saved" : "not saved");
+    if (migrateTr90(cur)) changed = true, Serial.println("settings: TR90 radio group replaced by EDM");
 #endif
+    if (changed) Serial.printf("settings: radio list updated, %s\n", save(cur) ? "saved" : "not saved");
   } else Serial.printf("settings: bad file (%s), using defaults\n", err.c_str());
 }
 
