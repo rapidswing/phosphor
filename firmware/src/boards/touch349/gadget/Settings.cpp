@@ -191,6 +191,45 @@ static String rescueOldSettings()
   return body;
 }
 
+#if !PHOSPHOR_TR90
+// The 7th default group went from TR90 (Turkish 90s) to EDM. A saved list that still has a TR90 button gets that
+// group swapped for the EDM defaults on boot, so a board that already saved its settings picks it up without the
+// web page. Any other group and station is left as it is. Returns true when it changed v.
+static bool migrateTr90(Values &v)
+{
+  int gi = -1;
+  for (int i = 0; i < v.n_groups; i++) {
+    String k = v.groups[i].key;
+    k.toUpperCase();
+    if (k == "TR90") gi = i;
+  }
+  if (gi < 0) return false;
+  const int EDM = DEFAULT_GROUP_COUNT - 1;
+  v.groups[gi] = { DEFAULT_GROUPS[EDM].key, DEFAULT_GROUPS[EDM].name };
+  int n = 0;
+  for (int i = 0; i < v.n_stations; i++)
+    if (v.stations[i].group != gi) v.stations[n++] = v.stations[i];
+  v.n_stations = n;
+  for (int i = 0; i < DEFAULT_STATION_COUNT && v.n_stations < MAX_STATIONS; i++)
+    if (DEFAULT_STATIONS[i].genre == EDM)
+      v.stations[v.n_stations++] = { (uint8_t)gi, DEFAULT_STATIONS[i].name, DEFAULT_STATIONS[i].url };
+  return true;
+}
+#endif
+
+// Saved stations whose URL is a default that was later replaced (REPLACED_URLS) get the new URL.
+static bool migrateUrls(Values &v)
+{
+  bool changed = false;
+  for (int i = 0; i < v.n_stations; i++)
+    for (const ReplacedUrl &r : REPLACED_URLS)
+      if (v.stations[i].url == r.from) {
+        v.stations[i].url = r.to;
+        changed = true;
+      }
+  return changed;
+}
+
 void begin()
 {
   defaults(cur);
@@ -214,8 +253,14 @@ void begin()
   Values v;
   defaults(v);
   String err;
-  if (parse(body, v, err)) cur = v;
-  else Serial.printf("settings: bad file (%s), using defaults\n", err.c_str());
+  if (parse(body, v, err)) {
+    cur = v;
+    bool changed = migrateUrls(cur);
+#if !PHOSPHOR_TR90
+    if (migrateTr90(cur)) changed = true, Serial.println("settings: TR90 radio group replaced by EDM");
+#endif
+    if (changed) Serial.printf("settings: radio list updated, %s\n", save(cur) ? "saved" : "not saved");
+  } else Serial.printf("settings: bad file (%s), using defaults\n", err.c_str());
 }
 
 String text() { return serialize(cur); }
